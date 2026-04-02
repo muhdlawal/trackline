@@ -1,0 +1,595 @@
+import React, { useMemo, useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AlertTriangle, MapPinned, ShieldAlert, TrendingUp, Download, Filter, Bell, Database, Eye, Clock3 } from 'lucide-react';
+import { motion } from 'framer-motion';
+
+const incidentData = [
+  { id: 1, date: '2026-03-02', month: '2026-03', state: 'Borno', lat: 11.8469, lon: 13.1603, type: 'Terrorism', fatalities: 14, sourceCount: 4, status: 'Verified', summary: 'Armed attack on military position near Maiduguri axis.' },
+  { id: 2, date: '2026-03-03', month: '2026-03', state: 'Kaduna', lat: 10.5105, lon: 7.4165, type: 'Banditry', fatalities: 8, sourceCount: 3, status: 'Verified', summary: 'Kidnapping raid reported along a rural corridor.' },
+  { id: 3, date: '2026-03-05', month: '2026-03', state: 'Benue', lat: 7.3369, lon: 8.7404, type: 'Herders/Farmers Clashes', fatalities: 11, sourceCount: 5, status: 'Verified', summary: 'Land-access dispute escalated into a deadly clash.' },
+  { id: 4, date: '2026-03-05', month: '2026-03', state: 'Plateau', lat: 9.8965, lon: 8.8583, type: 'Communal Clashes', fatalities: 6, sourceCount: 3, status: 'Under Review', summary: 'Retaliatory attacks triggered panic across multiple settlements.' },
+  { id: 5, date: '2026-03-06', month: '2026-03', state: 'Zamfara', lat: 12.1704, lon: 6.6641, type: 'Banditry', fatalities: 13, sourceCount: 4, status: 'Verified', summary: 'Village attack involving abductions and property destruction.' },
+  { id: 6, date: '2026-03-06', month: '2026-03', state: 'Anambra', lat: 6.2104, lon: 7.0699, type: 'Mob Action', fatalities: 4, sourceCount: 3, status: 'Verified', summary: 'Crowd violence after allegation of theft in an urban market.' },
+  { id: 7, date: '2026-02-11', month: '2026-02', state: 'Kaduna', lat: 10.5264, lon: 7.4388, type: 'Banditry', fatalities: 7, sourceCount: 4, status: 'Verified', summary: 'Highway ambush involving armed bandits.' },
+  { id: 8, date: '2026-02-12', month: '2026-02', state: 'Borno', lat: 11.8311, lon: 13.1509, type: 'Terrorism', fatalities: 10, sourceCount: 4, status: 'Verified', summary: 'Explosive attack and subsequent firefight.' },
+  { id: 9, date: '2026-02-14', month: '2026-02', state: 'Plateau', lat: 9.9285, lon: 8.8921, type: 'Communal Clashes', fatalities: 9, sourceCount: 3, status: 'Verified', summary: 'Community confrontation linked to reprisal violence.' },
+  { id: 10, date: '2026-02-18', month: '2026-02', state: 'Benue', lat: 7.1907, lon: 8.1296, type: 'Herders/Farmers Clashes', fatalities: 12, sourceCount: 4, status: 'Verified', summary: 'Attack on farming settlement during a grazing dispute.' },
+  { id: 11, date: '2026-01-09', month: '2026-01', state: 'Kaduna', lat: 10.4542, lon: 7.5331, type: 'Kidnapping for Ransom', fatalities: 2, sourceCount: 3, status: 'Verified', summary: 'School route abduction case tracked by multiple sources.' },
+  { id: 12, date: '2026-01-12', month: '2026-01', state: 'Rivers', lat: 4.8156, lon: 7.0498, type: 'Cultism and Gang Violence', fatalities: 5, sourceCount: 3, status: 'Verified', summary: 'Urban gang rivalry escalated into fatal shootings.' },
+  { id: 13, date: '2026-01-15', month: '2026-01', state: 'Kano', lat: 12.0022, lon: 8.592, type: 'Mob Action', fatalities: 3, sourceCount: 3, status: 'Verified', summary: 'Lynching incident after a public accusation.' },
+  { id: 14, date: '2026-01-21', month: '2026-01', state: 'Borno', lat: 11.9, lon: 13.1, type: 'Terrorism', fatalities: 17, sourceCount: 5, status: 'Verified', summary: 'Assault on a remote security outpost.' },
+  { id: 15, date: '2026-03-07', month: '2026-03', state: 'FCT', lat: 9.0765, lon: 7.3986, type: 'Political Violence', fatalities: 1, sourceCount: 3, status: 'Under Review', summary: 'Election-related confrontation during campaign activity.' },
+];
+
+const typeColors = {
+  Terrorism: '#dc2626',
+  Banditry: '#7c3aed',
+  'Mob Action': '#ea580c',
+  'Communal Clashes': '#2563eb',
+  'Herders/Farmers Clashes': '#059669',
+  'Kidnapping for Ransom': '#ca8a04',
+  'Cultism and Gang Violence': '#db2777',
+  'Political Violence': '#0891b2',
+};
+
+const allTypes = ['All Types', ...Object.keys(typeColors)];
+const allStates = ['All States', ...Array.from(new Set(incidentData.map((d) => d.state))).sort()];
+const allStatus = ['All Status', 'Verified', 'Under Review'];
+const monthOrder = ['2026-01', '2026-02', '2026-03'];
+
+function groupCounts(rows, key) {
+  const grouped = rows.reduce((acc, row) => {
+    const label = row[key];
+    acc[label] = (acc[label] || 0) + 1;
+    return acc;
+  }, {});
+  return Object.entries(grouped).map(([label, value]) => ({ label, value }));
+}
+
+function fatalityByType(rows) {
+  const grouped = rows.reduce((acc, row) => {
+    acc[row.type] = (acc[row.type] || 0) + row.fatalities;
+    return acc;
+  }, {});
+  return Object.entries(grouped).map(([label, value]) => ({ label, value }));
+}
+
+function buildMonthlySeries(rows) {
+  return monthOrder.map((month) => {
+    const base = { month };
+    Object.keys(typeColors).forEach((type) => {
+      base[type] = rows.filter((row) => row.month === month && row.type === type).length;
+    });
+    return base;
+  });
+}
+
+function numberFmt(n) {
+  return new Intl.NumberFormat().format(n);
+}
+
+function scalePoint(lat, lon, width, height) {
+  const minLat = 4;
+  const maxLat = 14;
+  const minLon = 2.5;
+  const maxLon = 14.5;
+  const x = ((lon - minLon) / (maxLon - minLon)) * width;
+  const y = height - ((lat - minLat) / (maxLat - minLat)) * height;
+  return { x, y };
+}
+
+function runSelfTests() {
+  const tests = [];
+  const counts = groupCounts(incidentData, 'type');
+  const banditry = counts.find((d) => d.label === 'Banditry')?.value;
+  tests.push({ name: 'Counts banditry incidents correctly', pass: banditry === 3 });
+
+  const fatalities = fatalityByType(incidentData).find((d) => d.label === 'Terrorism')?.value;
+  tests.push({ name: 'Aggregates terrorism fatalities correctly', pass: fatalities === 41 });
+
+  const monthly = buildMonthlySeries(incidentData);
+  tests.push({ name: 'Builds 3-month series', pass: monthly.length === 3 });
+  tests.push({ name: 'March banditry count is correct', pass: monthly.find((d) => d.month === '2026-03')?.Banditry === 2 });
+
+  const point = scalePoint(9.0765, 7.3986, 100, 100);
+  tests.push({ name: 'Map projection returns finite coordinates', pass: Number.isFinite(point.x) && Number.isFinite(point.y) });
+
+  return tests;
+}
+
+function SectionHeading({ title, subtitle, tag }) {
+  return (
+    <div className="flex flex-row items-center justify-between gap-3">
+      <div>
+        <h3 className="text-xl font-semibold">{title}</h3>
+        {subtitle ? <p className="mt-1 text-sm text-slate-500">{subtitle}</p> : null}
+      </div>
+      {tag ? <Badge variant="secondary" className="rounded-full px-3 py-1">{tag}</Badge> : null}
+    </div>
+  );
+}
+
+function SimpleMap({ rows, selectedId, onSelect }) {
+  const width = 760;
+  const height = 500;
+  return (
+    <div className="relative h-[520px] overflow-hidden rounded-2xl bg-slate-950">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#020617" />
+            <stop offset="100%" stopColor="#0f172a" />
+          </linearGradient>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="4" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <rect width={width} height={height} fill="url(#bg)" />
+
+        <path
+          d="M210 40 L360 30 L500 90 L560 190 L610 285 L560 420 L490 470 L360 455 L240 430 L170 330 L155 220 L185 135 Z"
+          fill="#111827"
+          stroke="#334155"
+          strokeWidth="2"
+        />
+
+        <path d="M280 110 L420 110 L520 180" stroke="#1e293b" strokeWidth="2" fill="none" />
+        <path d="M245 225 L420 230 L560 280" stroke="#1e293b" strokeWidth="2" fill="none" />
+        <path d="M230 330 L390 350 L520 380" stroke="#1e293b" strokeWidth="2" fill="none" />
+        <path d="M330 70 L315 440" stroke="#1e293b" strokeWidth="2" fill="none" />
+        <path d="M430 90 L430 455" stroke="#1e293b" strokeWidth="2" fill="none" />
+
+        {rows.map((incident) => {
+          const { x, y } = scalePoint(incident.lat, incident.lon, width, height);
+          const active = selectedId === incident.id;
+          const r = Math.max(6, incident.fatalities * 0.75);
+          return (
+            <g key={incident.id} onClick={() => onSelect(incident.id)} className="cursor-pointer">
+              <circle cx={x} cy={y} r={r + (active ? 6 : 0)} fill={typeColors[incident.type]} opacity="0.18" filter="url(#glow)" />
+              <circle cx={x} cy={y} r={r} fill={typeColors[incident.type]} stroke={active ? '#fff' : '#e2e8f0'} strokeWidth={active ? 3 : 1.5} />
+            </g>
+          );
+        })}
+
+        <text x="24" y="36" fill="#cbd5e1" fontSize="20" fontWeight="700">Nigeria Incident Surface</text>
+        <text x="24" y="60" fill="#94a3b8" fontSize="12">Scaled marker size reflects fatalities. Click a marker to inspect details.</text>
+      </svg>
+    </div>
+  );
+}
+
+function StackedBars({ series }) {
+  const chartHeight = 300;
+  const chartWidth = 760;
+  const barWidth = 120;
+  const gap = 70;
+  const maxTotal = Math.max(...series.map((row) => Object.keys(typeColors).reduce((sum, key) => sum + row[key], 0)), 1);
+
+  return (
+    <svg viewBox={`0 0 ${chartWidth} ${chartHeight + 60}`} className="h-[360px] w-full">
+      <line x1="50" y1="20" x2="50" y2={chartHeight} stroke="#cbd5e1" />
+      <line x1="50" y1={chartHeight} x2={chartWidth - 20} y2={chartHeight} stroke="#cbd5e1" />
+      {series.map((row, index) => {
+        let stackHeight = 0;
+        const x = 90 + index * (barWidth + gap);
+        return (
+          <g key={row.month}>
+            {Object.keys(typeColors).map((type) => {
+              const value = row[type] || 0;
+              if (!value) return null;
+              const h = (value / maxTotal) * (chartHeight - 40);
+              const y = chartHeight - stackHeight - h;
+              stackHeight += h;
+              return <rect key={type} x={x} y={y} width={barWidth} height={h} fill={typeColors[type]} rx="8" />;
+            })}
+            <text x={x + barWidth / 2} y={chartHeight + 22} textAnchor="middle" fill="#475569" fontSize="12">{row.month}</text>
+            <text x={x + barWidth / 2} y={chartHeight - stackHeight - 8} textAnchor="middle" fill="#0f172a" fontSize="12" fontWeight="700">
+              {Object.keys(typeColors).reduce((sum, key) => sum + row[key], 0)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function HorizontalBars({ data, colorMode = 'single', label = 'Incidents' }) {
+  const width = 760;
+  const rowHeight = 42;
+  const leftPad = 160;
+  const max = Math.max(...data.map((d) => d.value), 1);
+  const height = data.length * rowHeight + 30;
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-[360px] w-full">
+      {data.map((item, index) => {
+        const y = 12 + index * rowHeight;
+        const barWidth = ((width - leftPad - 40) * item.value) / max;
+        const fill = colorMode === 'type' ? (typeColors[item.label] || '#0f172a') : '#0f172a';
+        return (
+          <g key={item.label}>
+            <text x={8} y={y + 18} fill="#334155" fontSize="12">{item.label}</text>
+            <rect x={leftPad} y={y} width={width - leftPad - 40} height="24" rx="10" fill="#e2e8f0" />
+            <rect x={leftPad} y={y} width={barWidth} height="24" rx="10" fill={fill} />
+            <text x={leftPad + barWidth + 8} y={y + 17} fill="#0f172a" fontSize="12" fontWeight="700">{item.value} {label}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function DonutChart({ data }) {
+  const total = data.reduce((sum, d) => sum + d.value, 0) || 1;
+  const center = 120;
+  const radius = 72;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <div className="flex flex-col items-center gap-4 py-4">
+      <svg viewBox="0 0 240 240" className="h-[260px] w-[260px] -rotate-90">
+        <circle cx={center} cy={center} r={radius} fill="none" stroke="#e2e8f0" strokeWidth="26" />
+        {data.map((item) => {
+          const dash = (item.value / total) * circumference;
+          const node = (
+            <circle
+              key={item.label}
+              cx={center}
+              cy={center}
+              r={radius}
+              fill="none"
+              stroke={typeColors[item.label] || '#334155'}
+              strokeWidth="26"
+              strokeDasharray={`${dash} ${circumference - dash}`}
+              strokeDashoffset={-offset}
+              strokeLinecap="butt"
+            />
+          );
+          offset += dash;
+          return node;
+        })}
+      </svg>
+      <div className="-mt-[170px] text-center">
+        <div className="text-3xl font-bold text-slate-900">{total}</div>
+        <div className="text-sm text-slate-500">tracked incidents</div>
+      </div>
+      <div className="mt-10 grid w-full gap-2">
+        {data.map((item) => (
+          <div key={item.label} className="flex items-center justify-between rounded-xl bg-slate-100 px-3 py-2 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full" style={{ backgroundColor: typeColors[item.label] || '#334155' }} />
+              <span>{item.label}</span>
+            </div>
+            <span className="font-semibold">{Math.round((item.value / total) * 100)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function TracklineConflictsDashboard() {
+  const [search, setSearch] = useState('');
+  const [selectedType, setSelectedType] = useState('All Types');
+  const [selectedState, setSelectedState] = useState('All States');
+  const [selectedStatus, setSelectedStatus] = useState('All Status');
+  const [dateView, setDateView] = useState('90d');
+  const [selectedIncidentId, setSelectedIncidentId] = useState(incidentData[0].id);
+  const tests = useMemo(() => runSelfTests(), []);
+
+  const filtered = useMemo(() => {
+    const base = incidentData.filter((row) => {
+      const matchesType = selectedType === 'All Types' || row.type === selectedType;
+      const matchesState = selectedState === 'All States' || row.state === selectedState;
+      const matchesStatus = selectedStatus === 'All Status' || row.status === selectedStatus;
+      const haystack = [row.state, row.type, row.summary, row.status, row.date].join(' ').toLowerCase();
+      const matchesSearch = !search || haystack.includes(search.toLowerCase());
+      return matchesType && matchesState && matchesStatus && matchesSearch;
+    });
+
+    if (dateView === '30d') return base.filter((row) => row.month === '2026-03');
+    if (dateView === '90d') return base;
+    return base;
+  }, [search, selectedType, selectedState, selectedStatus, dateView]);
+
+  const totals = useMemo(() => {
+    const incidents = filtered.length;
+    const fatalities = filtered.reduce((sum, row) => sum + row.fatalities, 0);
+    const states = new Set(filtered.map((row) => row.state)).size;
+    const verified = filtered.filter((row) => row.status === 'Verified').length;
+    return { incidents, fatalities, states, verified };
+  }, [filtered]);
+
+  const topState = useMemo(() => {
+    const counts = groupCounts(filtered, 'state').sort((a, b) => b.value - a.value);
+    return counts[0]?.label || '—';
+  }, [filtered]);
+
+  const topType = useMemo(() => {
+    const counts = groupCounts(filtered, 'type').sort((a, b) => b.value - a.value);
+    return counts[0]?.label || '—';
+  }, [filtered]);
+
+  const stateCounts = useMemo(() => groupCounts(filtered, 'state').sort((a, b) => b.value - a.value), [filtered]);
+  const typeCounts = useMemo(() => groupCounts(filtered, 'type').sort((a, b) => b.value - a.value), [filtered]);
+  const fatalityCounts = useMemo(() => fatalityByType(filtered).sort((a, b) => b.value - a.value), [filtered]);
+  const monthlySeries = useMemo(() => buildMonthlySeries(filtered), [filtered]);
+
+  const selectedIncident = useMemo(() => filtered.find((item) => item.id === selectedIncidentId) || filtered[0] || incidentData[0], [filtered, selectedIncidentId]);
+
+  const copy = {
+    headline: 'Nigeria Conflict Intelligence Dashboard',
+    subheadline: 'Track terrorism, banditry, communal violence, and emerging security threats with verified, geospatially referenced incident data.',
+    intro: 'TrackLine transforms scattered reports into structured, actionable intelligence. Every incident record is screened, cross-verified, geo-referenced, and time-stamped to support researchers, humanitarian responders, journalists, security analysts, and policy teams.',
+    whoItsFor: [
+      'Researchers who need structured datasets and temporal trends.',
+      'Humanitarian organizations planning risk-aware interventions.',
+      'Journalists verifying incidents before publication.',
+      'Government and civil society actors monitoring hotspot escalation.',
+    ],
+    methodology: [
+      'Source Screening: reports are reviewed for credibility before inclusion.',
+      'Cross-Verification: incidents are matched against independent sources wherever possible.',
+      'Geo-Referencing: each record is coded to a location and date for spatial analysis.',
+      'Publication Control: disputed figures are flagged as under review until clarified.',
+    ],
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <section className="border-b bg-white">
+        <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-[1.4fr_0.8fr] lg:px-8">
+          <div>
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+              <Badge className="mb-4 rounded-full px-3 py-1 text-xs">Verified | Geospatial | Real-Time</Badge>
+              <h1 className="max-w-4xl text-4xl font-semibold tracking-tight sm:text-5xl">{copy.headline}</h1>
+              <p className="mt-4 max-w-3xl text-lg leading-8 text-slate-600">{copy.subheadline}</p>
+              <p className="mt-5 max-w-3xl text-base leading-7 text-slate-600">{copy.intro}</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button className="rounded-2xl"><MapPinned className="mr-2 h-4 w-4" /> Explore Live Map</Button>
+                <Button variant="outline" className="rounded-2xl"><Download className="mr-2 h-4 w-4" /> Download Dataset</Button>
+                <Button variant="outline" className="rounded-2xl"><Bell className="mr-2 h-4 w-4" /> Request Alerts</Button>
+              </div>
+            </motion.div>
+          </div>
+
+          <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}>
+            <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+              <CardHeader>
+                <CardTitle className="text-lg">At a Glance</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-4">
+                <div className="rounded-2xl bg-slate-100 p-4">
+                  <div className="text-xs text-slate-500">Total Incidents</div>
+                  <div className="mt-2 text-3xl font-semibold">{numberFmt(totals.incidents)}</div>
+                </div>
+                <div className="rounded-2xl bg-slate-100 p-4">
+                  <div className="text-xs text-slate-500">Reported Fatalities</div>
+                  <div className="mt-2 text-3xl font-semibold">{numberFmt(totals.fatalities)}</div>
+                </div>
+                <div className="rounded-2xl bg-slate-100 p-4">
+                  <div className="text-xs text-slate-500">States Affected</div>
+                  <div className="mt-2 text-3xl font-semibold">{numberFmt(totals.states)}</div>
+                </div>
+                <div className="rounded-2xl bg-slate-100 p-4">
+                  <div className="text-xs text-slate-500">Verified Records</div>
+                  <div className="mt-2 text-3xl font-semibold">{numberFmt(totals.verified)}</div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
+        <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+            <div className="xl:col-span-2">
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by state, conflict type, summary..."
+                className="h-11 rounded-2xl bg-white"
+              />
+            </div>
+            <Select value={selectedType} onValueChange={setSelectedType}>
+              <SelectTrigger className="h-11 rounded-2xl bg-white"><SelectValue placeholder="Conflict type" /></SelectTrigger>
+              <SelectContent>{allTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={selectedState} onValueChange={setSelectedState}>
+              <SelectTrigger className="h-11 rounded-2xl bg-white"><SelectValue placeholder="State" /></SelectTrigger>
+              <SelectContent>{allStates.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+              <SelectTrigger className="h-11 rounded-2xl bg-white"><SelectValue placeholder="Verification status" /></SelectTrigger>
+              <SelectContent>{allStatus.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+
+          <Tabs value={dateView} onValueChange={setDateView}>
+            <TabsList className="rounded-2xl bg-white p-1 shadow-sm">
+              <TabsTrigger value="30d" className="rounded-xl">30D</TabsTrigger>
+              <TabsTrigger value="90d" className="rounded-xl">90D</TabsTrigger>
+              <TabsTrigger value="12m" className="rounded-xl">12M</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 pb-8 lg:px-8">
+        <div className="grid gap-6 xl:grid-cols-[1.45fr_0.55fr]">
+          <Card className="overflow-hidden rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+            <CardHeader>
+              <SectionHeading title="Interactive Incident Surface" subtitle="A dependency-safe SVG map layout that behaves like a hotspot explorer." tag="Built-in SVG" />
+            </CardHeader>
+            <CardContent>
+              <SimpleMap rows={filtered} selectedId={selectedIncident?.id} onSelect={setSelectedIncidentId} />
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-6">
+            <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+              <CardHeader>
+                <CardTitle className="text-lg">Selected Incident</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm leading-6 text-slate-600">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="rounded-full" style={{ backgroundColor: typeColors[selectedIncident?.type] || '#0f172a' }}>{selectedIncident?.type}</Badge>
+                  <Badge variant="outline" className="rounded-full">{selectedIncident?.state}</Badge>
+                  <Badge variant={selectedIncident?.status === 'Verified' ? 'secondary' : 'outline'} className="rounded-full">{selectedIncident?.status}</Badge>
+                </div>
+                <div className="rounded-2xl bg-slate-100 p-4"><span className="font-medium text-slate-900">Date:</span> {selectedIncident?.date}</div>
+                <div className="rounded-2xl bg-slate-100 p-4"><span className="font-medium text-slate-900">Fatalities:</span> {selectedIncident?.fatalities}</div>
+                <div className="rounded-2xl bg-slate-100 p-4"><span className="font-medium text-slate-900">Sources:</span> {selectedIncident?.sourceCount}</div>
+                <div className="rounded-2xl bg-slate-100 p-4"><span className="font-medium text-slate-900">Summary:</span> {selectedIncident?.summary}</div>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+              <CardHeader>
+                <CardTitle className="text-lg">Key Signals</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm leading-6 text-slate-600">
+                <div className="rounded-2xl bg-slate-100 p-4"><span className="font-medium text-slate-900">Most affected state:</span> {topState}</div>
+                <div className="rounded-2xl bg-slate-100 p-4"><span className="font-medium text-slate-900">Dominant conflict type:</span> {topType}</div>
+                <div className="rounded-2xl bg-slate-100 p-4"><span className="font-medium text-slate-900">Verification standard:</span> incidents are screened, triangulated, geo-coded, and flagged when figures remain disputed.</div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 pb-8 lg:px-8">
+        <div className="grid gap-6 xl:grid-cols-3">
+          <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70 xl:col-span-2">
+            <CardHeader>
+              <SectionHeading title="Conflict Trend Over Time" subtitle="Stacked monthly counts by conflict type." tag="SVG Chart" />
+            </CardHeader>
+            <CardContent>
+              <StackedBars series={monthlySeries} />
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+            <CardHeader>
+              <CardTitle className="text-xl">Top Conflict Types</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DonutChart data={typeCounts} />
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 pb-8 lg:px-8">
+        <div className="grid gap-6 xl:grid-cols-2">
+          <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+            <CardHeader>
+              <CardTitle className="text-xl">State Hotspot Ranking</CardTitle>
+              <p className="mt-1 text-sm text-slate-500">States with the highest number of tracked incidents.</p>
+            </CardHeader>
+            <CardContent>
+              <HorizontalBars data={stateCounts} label="incidents" />
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+            <CardHeader>
+              <CardTitle className="text-xl">Fatalities by Conflict Type</CardTitle>
+              <p className="mt-1 text-sm text-slate-500">Severity profile across tracked categories.</p>
+            </CardHeader>
+            <CardContent>
+              <HorizontalBars data={fatalityCounts} colorMode="type" label="fatalities" />
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 pb-8 lg:px-8">
+        <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
+          <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+            <CardHeader>
+              <CardTitle className="text-xl">Methodology & Trust Layer</CardTitle>
+              <p className="mt-1 text-sm text-slate-500">Rewritten page copy for a higher-impact TrackLine presentation.</p>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm leading-6 text-slate-600">
+              {copy.methodology.map((step) => (
+                <div key={step} className="flex items-start gap-3 rounded-2xl bg-slate-100 p-4">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-slate-900" />
+                  <span>{step}</span>
+                </div>
+              ))}
+              <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-sm">
+                <span className="font-medium text-slate-900">Suggested CTA:</span> Need a structured dataset, custom alerting workflow, or institutional briefing? Request access to TrackLine intelligence services.
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+            <CardHeader>
+              <CardTitle className="text-xl">Latest Verified Incidents</CardTitle>
+              <p className="mt-1 text-sm text-slate-500">A live-feed layout is stronger than static category blurbs.</p>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {filtered.slice().sort((a, b) => b.date.localeCompare(a.date)).map((item) => (
+                <motion.div key={item.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge className="rounded-full" style={{ backgroundColor: typeColors[item.type] || '#0f172a' }}>{item.type}</Badge>
+                    <Badge variant="outline" className="rounded-full">{item.state}</Badge>
+                    <Badge variant={item.status === 'Verified' ? 'secondary' : 'outline'} className="rounded-full">{item.status}</Badge>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> {item.date}</span>
+                    <span className="inline-flex items-center gap-1"><Database className="h-3.5 w-3.5" /> {item.sourceCount} sources</span>
+                    <span className="inline-flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> {item.fatalities} fatalities</span>
+                  </div>
+                  <p className="mt-3 text-sm leading-6 text-slate-700">{item.summary}</p>
+                </motion.div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 pb-8 lg:px-8">
+        <Card className="rounded-3xl border-0 shadow-lg shadow-slate-200/70">
+          <CardHeader>
+            <CardTitle className="text-lg">Embedded Sanity Tests</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-2">
+            {tests.map((test) => (
+              <div key={test.name} className={`rounded-2xl border px-4 py-3 text-sm ${test.pass ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
+                <div className="font-medium">{test.name}</div>
+                <div className="mt-1">{test.pass ? 'Passed' : 'Failed'}</div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="border-t bg-white">
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-10 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight">Turn this into your live production page</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">This version removes external chart and map dependencies that commonly break sandbox builds. Replace the sample array with your API or CSV feed, then wire the buttons to dataset access, reporting forms, or stakeholder briefings.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Button className="rounded-2xl"><TrendingUp className="mr-2 h-4 w-4" /> Launch Dashboard</Button>
+            <Button variant="outline" className="rounded-2xl"><Filter className="mr-2 h-4 w-4" /> Edit Filters</Button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
